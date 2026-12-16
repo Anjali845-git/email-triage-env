@@ -11,245 +11,91 @@ tags:
   - openenv
 ---
 
-# Email Triage Env Environment
+# Email triage environment
 
-A simple test environment that echoes back messages. Perfect for testing the env APIs as well as demonstrating environment usage patterns.
+An [OpenEnv](https://github.com/meta-pytorch/OpenEnv) environment for testing how well an AI agent handles an inbox. The agent sees 8 emails and must choose the right action for each: delete, classify, reply or escalate.
 
-## Quick Start
+## How it works
 
-The simplest way to use the Email Triage Env environment is through the `EmailTriageEnv` class:
+`reset()` returns the inbox, with each email's subject, type and priority. The agent then sends one text command per step:
 
-```python
-from email_triage_env import EmailTriageAction, EmailTriageEnv
+| Command | Use for |
+|---|---|
+| `DELETE <id>` | Spam |
+| `CLASSIFY <id> <LOW\|MEDIUM\|HIGH>` | Routine internal email |
+| `REPLY <id>` | Client questions |
+| `ESCALATE <id>` | Urgent problems |
 
-try:
-    # Create environment from Docker image
-    email_triage_envenv = EmailTriageEnv.from_docker_image("email_triage_env-env:latest")
+### Rewards
 
-    # Reset
-    result = email_triage_envenv.reset()
-    print(f"Reset: {result.observation.echoed_message}")
+| Outcome | Reward |
+|---|---:|
+| Correct classify, right priority | +1.5 |
+| Correct delete, reply or escalate | +1.0 |
+| Correct classify, wrong priority | +0.7 |
+| Escalating a high-priority email that only needed a reply | +0.3 |
+| Email already handled | −0.1 |
+| Invalid command or unknown email | −0.2 |
+| Wrong action | −0.5 |
+| Deleting a real email | −1.0 |
 
-    # Send multiple messages
-    messages = ["Hello, World!", "Testing echo", "Final message"]
+A perfect run earns 9.0. `inference.py` divides the total by 9.0 to give a score from 0 to 1.
 
-    for msg in messages:
-        result = email_triage_envenv.step(EmailTriageAction(message=msg))
-        print(f"Sent: '{msg}'")
-        print(f"  → Echoed: '{result.observation.echoed_message}'")
-        print(f"  → Length: {result.observation.message_length}")
-        print(f"  → Reward: {result.reward}")
-
-finally:
-    # Always clean up
-    email_triage_envenv.close()
-```
-
-That's it! The `EmailTriageEnv.from_docker_image()` method handles:
-- Starting the Docker container
-- Waiting for the server to be ready
-- Connecting to the environment
-- Container cleanup when you call `close()`
-
-## Building the Docker Image
-
-Before using the environment, you need to build the Docker image:
+## Run it
 
 ```bash
-# From project root
+git clone https://github.com/Anjali845-git/email-triage-env.git
+cd email-triage-env
+pip install "openenv-core[core]" openai
+```
+
+Try it without a model:
+
+```python
+from models import EmailTriageAction
+from server.email_triage_env_environment import EmailTriageEnvironment
+
+env = EmailTriageEnvironment()
+print(env.reset().echoed_message)
+
+result = env.step(EmailTriageAction(message="DELETE 1"))
+print(result.reward, result.echoed_message)   # 1.0 CORRECT: deleted spam [1]. ...
+```
+
+Test a language model through an OpenAI-compatible API:
+
+```bash
+export HF_TOKEN=your_token
+export MODEL_NAME=Qwen/Qwen2.5-72B-Instruct   # default
+python inference.py
+```
+
+Start the server:
+
+```bash
+uvicorn server.app:app --port 8000
+```
+
+Or with Docker:
+
+```bash
 docker build -t email_triage_env-env:latest -f server/Dockerfile .
+docker run -p 8000:8000 email_triage_env-env:latest
 ```
 
-## Deploying to Hugging Face Spaces
-
-You can easily deploy your OpenEnv environment to Hugging Face Spaces using the `openenv push` command:
-
-```bash
-# From the environment directory (where openenv.yaml is located)
-openenv push
-
-# Or specify options
-openenv push --namespace my-org --private
-```
-
-The `openenv push` command will:
-1. Validate that the directory is an OpenEnv environment (checks for `openenv.yaml`)
-2. Prepare a custom build for Hugging Face Docker space (enables web interface)
-3. Upload to Hugging Face (ensuring you're logged in)
-
-### Prerequisites
-
-- Authenticate with Hugging Face: The command will prompt for login if not already authenticated
-
-### Options
-
-- `--directory`, `-d`: Directory containing the OpenEnv environment (defaults to current directory)
-- `--repo-id`, `-r`: Repository ID in format 'username/repo-name' (defaults to 'username/env-name' from openenv.yaml)
-- `--base-image`, `-b`: Base Docker image to use (overrides Dockerfile FROM)
-- `--private`: Deploy the space as private (default: public)
-
-### Examples
-
-```bash
-# Push to your personal namespace (defaults to username/env-name from openenv.yaml)
-openenv push
-
-# Push to a specific repository
-openenv push --repo-id my-org/my-env
-
-# Push with a custom base image
-openenv push --base-image ghcr.io/meta-pytorch/openenv-base:latest
-
-# Push as a private space
-openenv push --private
-
-# Combine options
-openenv push --repo-id my-org/my-env --base-image custom-base:latest --private
-```
-
-After deployment, your space will be available at:
-`https://huggingface.co/spaces/<repo-id>`
-
-The deployed space includes:
-- **Web Interface** at `/web` - Interactive UI for exploring the environment
-- **API Documentation** at `/docs` - Full OpenAPI/Swagger interface
-- **Health Check** at `/health` - Container health monitoring
-- **WebSocket** at `/ws` - Persistent session endpoint for low-latency interactions
-
-## Environment Details
-
-### Action
-**EmailTriageAction**: Contains a single field
-- `message` (str) - The message to echo back
-
-### Observation
-**EmailTriageObservation**: Contains the echo response and metadata
-- `echoed_message` (str) - The message echoed back
-- `message_length` (int) - Length of the message
-- `reward` (float) - Reward based on message length (length × 0.1)
-- `done` (bool) - Always False for echo environment
-- `metadata` (dict) - Additional info like step count
-
-### Reward
-The reward is calculated as: `message_length × 0.1`
-- "Hi" → reward: 0.2
-- "Hello, World!" → reward: 1.3
-- Empty message → reward: 0.0
-
-## Advanced Usage
-
-### Connecting to an Existing Server
-
-If you already have a Email Triage Env environment server running, you can connect directly:
-
-```python
-from email_triage_env import EmailTriageEnv
-
-# Connect to existing server
-email_triage_envenv = EmailTriageEnv(base_url="<ENV_HTTP_URL_HERE>")
-
-# Use as normal
-result = email_triage_envenv.reset()
-result = email_triage_envenv.step(EmailTriageAction(message="Hello!"))
-```
-
-Note: When connecting to an existing server, `email_triage_envenv.close()` will NOT stop the server.
-
-### Using the Context Manager
-
-The client supports context manager usage for automatic connection management:
-
-```python
-from email_triage_env import EmailTriageAction, EmailTriageEnv
-
-# Connect with context manager (auto-connects and closes)
-with EmailTriageEnv(base_url="http://localhost:8000") as env:
-    result = env.reset()
-    print(f"Reset: {result.observation.echoed_message}")
-    # Multiple steps with low latency
-    for msg in ["Hello", "World", "!"]:
-        result = env.step(EmailTriageAction(message=msg))
-        print(f"Echoed: {result.observation.echoed_message}")
-```
-
-The client uses WebSocket connections for:
-- **Lower latency**: No HTTP connection overhead per request
-- **Persistent session**: Server maintains your environment state
-- **Efficient for episodes**: Better for many sequential steps
-
-### Concurrent WebSocket Sessions
-
-The server supports multiple concurrent WebSocket connections. To enable this,
-modify `server/app.py` to use factory mode:
-
-```python
-# In server/app.py - use factory mode for concurrent sessions
-app = create_app(
-    EmailTriageEnvironment,  # Pass class, not instance
-    EmailTriageAction,
-    EmailTriageObservation,
-    max_concurrent_envs=4,  # Allow 4 concurrent sessions
-)
-```
-
-Then multiple clients can connect simultaneously:
-
-```python
-from email_triage_env import EmailTriageAction, EmailTriageEnv
-from concurrent.futures import ThreadPoolExecutor
-
-def run_episode(client_id: int):
-    with EmailTriageEnv(base_url="http://localhost:8000") as env:
-        result = env.reset()
-        for i in range(10):
-            result = env.step(EmailTriageAction(message=f"Client {client_id}, step {i}"))
-        return client_id, result.observation.message_length
-
-# Run 4 episodes concurrently
-with ThreadPoolExecutor(max_workers=4) as executor:
-    results = list(executor.map(run_episode, range(4)))
-```
-
-## Development & Testing
-
-### Direct Environment Testing
-
-Test the environment logic directly without starting the HTTP server:
-
-```bash
-# From the server directory
-python3 server/email_triage_env_environment.py
-```
-
-This verifies that:
-- Environment resets correctly
-- Step executes actions properly
-- State tracking works
-- Rewards are calculated correctly
-
-### Running Locally
-
-Run the server locally for development:
-
-```bash
-uvicorn server.app:app --reload
-```
-
-## Project Structure
+## Structure
 
 ```
-email_triage_env/
-├── .dockerignore         # Docker build exclusions
-├── __init__.py            # Module exports
-├── README.md              # This file
-├── openenv.yaml           # OpenEnv manifest
-├── pyproject.toml         # Project metadata and dependencies
-├── uv.lock                # Locked dependencies (generated)
-├── client.py              # EmailTriageEnv client
-├── models.py              # Action and Observation models
-└── server/
-    ├── __init__.py        # Server module exports
-    ├── email_triage_env_environment.py  # Core environment logic
-    ├── app.py             # FastAPI application (HTTP + WebSocket endpoints)
-    └── Dockerfile         # Container image definition
+server/email_triage_env_environment.py   Emails, rules and rewards
+server/app.py                            FastAPI server
+models.py                                Action and observation types
+client.py                                Client for a running server
+inference.py                             Runs a language model on the task
+openenv.yaml                             OpenEnv settings
 ```
+
+## Limitations
+
+- The inbox is the same 8 emails every time, so an agent could memorise it.
+- Emails have a subject line only, and their type and priority are given to the agent.
+- `REPLY` scores the choice to reply, not the text of a reply.

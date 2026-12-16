@@ -7,7 +7,7 @@
 """
 Data models for the Email Triage Env Environment.
 
-The email_triage_env environment is a simple test environment that echoes back messages.
+An agent triages a small inbox by sending one text command per email.
 """
 
 from openenv.core.env_server.types import Action, Observation
@@ -15,13 +15,13 @@ from pydantic import Field
 
 
 class EmailTriageAction(Action):
-    """Action for the Email Triage Env environment - just a message to echo."""
+    """Action for the Email Triage Env environment - one triage command."""
 
-    message: str = Field(..., description="Message to echo back")
+    message: str = Field(..., description="Triage command, e.g. 'DELETE 1' or 'CLASSIFY 3 MEDIUM'")
 
 
 class EmailTriageObservation(Observation):
-    """Observation from the Email Triage Env environment - the echoed message."""
+    """Observation from the Email Triage Env environment - the inbox or the result of the last command."""
 
-    echoed_message: str = Field(default="", description="The echoed message")
-    message_length: int = Field(default=0, description="Length of the echoed message")
+    echoed_message: str = Field(default="", description="Inbox listing or feedback on the last command")
+    message_length: int = Field(default=0, description="Length of echoed_message")

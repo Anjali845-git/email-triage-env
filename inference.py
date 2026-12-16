@@ -47,9 +47,8 @@ TEMPERATURE = 0.7
 MAX_TOKENS = 150
 SUCCESS_SCORE_THRESHOLD = 0.1  # normalized score in [0, 1]
 
-# Max possible reward: each token contributes 0.1, across all steps
-_MAX_REWARD_PER_STEP = MAX_TOKENS * 0.1
-MAX_TOTAL_REWARD = MAX_STEPS * _MAX_REWARD_PER_STEP
+# Best possible episode: six correct actions at 1.0 and two correct CLASSIFYs at 1.5
+MAX_TOTAL_REWARD = 9.0
 
 # ✅ 4. FIXED SYSTEM PROMPT
 SYSTEM_PROMPT = textwrap.dedent(
@@ -62,6 +61,7 @@ SYSTEM_PROMPT = textwrap.dedent(
     Available actions:
     - DELETE <email_id>
     - CLASSIFY <email_id> <LOW|MEDIUM|HIGH>
+    - REPLY <email_id>
     - ESCALATE <email_id>
 
     Return ONLY the action string.
