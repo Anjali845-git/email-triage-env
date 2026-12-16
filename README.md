@@ -11,9 +11,25 @@ tags:
   - openenv
 ---
 
+<div align="center">
+
+<img src="assets/banner.svg" alt="Email triage environment" width="100%">
+
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+
+[How it works](#how-it-works) · [Run it](#run-it) · [Limitations](#limitations)
+
+</div>
+
 # Email triage environment
 
 An [OpenEnv](https://github.com/meta-pytorch/OpenEnv) environment for testing how well an AI agent handles an inbox. The agent sees 8 emails and must choose the right action for each: delete, classify, reply or escalate.
+
+## At a glance
+
+- **8 emails, 4 actions**, with a graded reward for every decision
+- Runs locally, as a server or in Docker
+- Works with any OpenAI-compatible language model API
 
 ## How it works
 
@@ -99,3 +115,11 @@ openenv.yaml                             OpenEnv settings
 - The inbox is the same 8 emails every time, so an agent could memorise it.
 - Emails have a subject line only, and their type and priority are given to the agent.
 - `REPLY` scores the choice to reply, not the text of a reply.
+
+---
+
+<div align="center">
+
+**Anjali Singh** · [More projects](https://github.com/Anjali845-git)
+
+</div>
